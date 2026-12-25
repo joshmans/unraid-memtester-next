@@ -1,0 +1,51 @@
+#!/bin/bash
+#
+# Copyright Derek Macias (parts of code from NUT package)
+# Copyright macester (parts of code from NUT package)
+# Copyright gfjardim (parts of code from NUT package)
+# Copyright SimonF (parts of code from NUT package)
+# Copyright Lime Technology (any and all other parts of Unraid)
+#
+# Copyright desertwitch (as author and maintainer of this file)
+#
+# This program is free software; you can redistribute it and/or
+# modify it under the terms of the GNU General Public License 2
+# as published by the Free Software Foundation.
+#
+# The above copyright notice and this permission notice shall be
+# included in all copies or substantial portions of the Software.
+#
+. "$(dirname "$0")/common"
+
+params=("$@")
+for i in "${!params[@]}"; do [ -z "${params[i]}" ] && unset "params[i]"; done
+params=("${params[@]}")
+
+# [0] detailed errors, [1] notify (both 0 or 1), then: [-p address] [-d device] size [loops]
+fail() {
+    if ! is_running; then
+        mkdir -p "$DIR"
+        echo "Not started: $1" | tee "$DIR/log" "$DIR/errlog"
+    else
+        echo "Not started: $1"
+    fi
+    exit 1
+}
+is_running && fail "a memory test is already running."
+rest=("${params[@]:2}")
+addr="" dev=""
+if [ "${rest[0]}" = "-p" ]; then
+    addr="${rest[1]}"; rest=("${rest[@]:2}")
+    [[ "$addr" =~ ^(0[xX])?[0-9a-fA-F]+$ ]] || fail "the starting point must be a hexadecimal address."
+fi
+if [ "${rest[0]}" = "-d" ]; then
+    dev="${rest[1]}"; rest=("${rest[@]:2}")
+    [ -n "$addr" ] || fail "a target device needs a starting point as well."
+    [[ "$dev" == /dev/* && -e "$dev" ]] || fail "the target device must be an existing path under /dev."
+fi
+[[ "${rest[0]}" =~ ^[0-9]*[1-9][0-9]*[BKMGbkmg]?$ ]] || fail "the amount of memory must be a number with an optional B, K, M or G."
+[ -z "${rest[1]}" ] || [[ "${rest[1]}" =~ ^[0-9]+$ ]] || fail "loops must be a whole number."
+
+echo "Starting..."
+nohup "$RUNNER" "${params[@]}" >/dev/null 2>&1 &
+sleep 1

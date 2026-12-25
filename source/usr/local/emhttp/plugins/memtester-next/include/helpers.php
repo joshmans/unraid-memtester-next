@@ -1,4 +1,4 @@
-<?
+<?php
 /* Copyright Derek Macias (parts of code from NUT package)
  * Copyright macester (parts of code from NUT package)
  * Copyright gfjardim (parts of code from NUT package)
@@ -40,12 +40,39 @@ function mem_humanFileSize($sizeObj,$decs=2,$unit="") {
                 return number_format($size/(1<<10),$decs)." KiB";
             return number_format($size)." B";
         } else {
-            return false;
+            return "0 B";
         }
     } catch (\Throwable $t) {
         return false;
     } catch (\Exception $e) {
         return false;
     }
+}
+
+function mtn_dir() {
+    return getenv('MTN_DIR') ?: '/var/lib/memtester-next';
+}
+
+// matches this plugin's own memtester only, not one started by something else
+function mtn_running() {
+    $bin = getenv('MTN_BIN') ?: '/usr/local/emhttp/plugins/memtester-next/bin/memtester';
+    exec('pgrep -f '.escapeshellarg('^'.$bin.' ').' >/dev/null 2>&1', $out, $rc);
+    return $rc === 0;
+}
+
+// The end of a log. A bad module can write gigabytes, far more than PHP or a browser can hold.
+function mtn_tail($path, $max = 262144) {
+    if (!is_file($path)) return '';
+    clearstatcache(true, $path);
+    $size = filesize($path);
+    if ($size <= $max) return (string)file_get_contents($path);
+    $f = fopen($path, 'rb');
+    if (!$f) return '';
+    fseek($f, -$max, SEEK_END);
+    $tail = (string)stream_get_contents($f);
+    fclose($f);
+    $nl = strpos($tail, "\n");
+    if ($nl !== false) $tail = substr($tail, $nl + 1);
+    return "[ Showing the last ".mem_humanFileSize($max, 0)." of ".mem_humanFileSize($size)." ]\n".$tail;
 }
 ?>

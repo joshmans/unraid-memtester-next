@@ -1,0 +1,10 @@
+# Paths used by every script. The MTN_* variables exist so the tests can run off a server.
+PLUG="${MTN_PLUG:-/usr/local/emhttp/plugins/memtester-next}"
+DIR="${MTN_DIR:-/var/lib/memtester-next}"
+BIN="${MTN_BIN:-$PLUG/bin/memtester}"
+NOTIFY_BIN="${MTN_NOTIFY:-/usr/local/emhttp/plugins/dynamix/scripts/notify}"
+RUNNER="$PLUG/scripts/runner"
+LOCK="$DIR.lock"
+
+# true while a test run holds the lock
+is_running() { [ -e "$LOCK" ] && ! flock -n "$LOCK" true; }

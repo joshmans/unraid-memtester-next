@@ -15,8 +15,9 @@
 # The above copyright notice and this permission notice shall be
 # included in all copies or substantial portions of the Software.
 #
-params=("$@")
-for i in "${!params[@]}"; do [ -z "${params[i]}" ] && unset "params[i]"; done
-echo "Starting..."
-nohup /usr/bin/memtester-runner "${params[@]}" >/dev/null 2>&1 &
+. "$(dirname "$0")/common"
+
+echo "Stopping..."
+pkill -TERM -f "^/bin/bash $RUNNER( |$)"
+pkill -TERM -f "^$BIN "
 sleep 1
