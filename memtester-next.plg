@@ -6,7 +6,7 @@
  <!ENTITY gitURL "https://github.com/joshmans/unraid-memtester-next">
  <!ENTITY pluginURL "&gitURL;/releases/download/&version;/&name;-&version;.txz">
  <!ENTITY plgURL "https://raw.githubusercontent.com/joshmans/unraid-memtester-next/main/&name;.plg">
- <!ENTITY sha256 "5c5f96087c720e4248b332bf82de64d6ab83326629027b5f13e1d25c0a7a46ee">
+ <!ENTITY sha256 "80ce2663b1ec142a1ac294c5c6249d14f0d3cc110a80db41d3cfd110f838115a">
  <!ENTITY launch "Settings/MemtesterNext">
 ]>
 
