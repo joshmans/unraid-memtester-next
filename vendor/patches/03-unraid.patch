@@ -1,0 +1,481 @@
+diff -ur a/memtester.c b/memtester.c
+--- a/memtester.c	2024-06-13 10:34:04.742195814 +0200
++++ b/memtester.c	2024-06-14 22:52:51.806583480 +0200
+@@ -129,14 +129,21 @@
+     ul testmask = 0;
+ 
+     printf("memtester version " __version__ " (%d-bit)\n", UL_LEN);
+-    printf("Copyright (C) 2001-2020 Charles Cazabon.\n");
+-    printf("Licensed under the GNU General Public License version 2 (only).\n");
++    printf("adapted for use on Unraid installations\n");
+     printf("\n");
++    printf("Copyright (C) 2001-2020 Charles Cazabon\n");
++    printf("Copyright (C) 2024 desertwitch (modifications for Unraid)\n");
++    printf("\n");
++    printf("THIS PROGRAM IS PROVIDED AS IS AND WITHOUT ANY WARRANTIES\n");
++    printf("It is licensed under GNU General Public License Version 2\n");
++    printf("\n");
++
+     check_posix_system();
+     pagesize = memtester_pagesize();
+     pagesizemask = (ptrdiff_t) ~(pagesize - 1);
+     printf("pagesizemask is 0x%tx\n", pagesizemask);
+-    
++    fflush(stdout);
++
+     /* If MEMTESTER_TEST_MASK is set, we use its value as a mask of which
+        tests we run.
+      */
+@@ -386,19 +393,24 @@
+     bufa = (ulv *) aligned;
+     bufb = (ulv *) ((size_t) aligned + halflen);
+ 
++    printf("\n");
++    fflush(stdout);
++
+     for(loop=1; ((!loops) || loop <= loops); loop++) {
+         printf("Loop %lu", loop);
+         if (loops) {
+             printf("/%lu", loops);
+         }
+         printf(":\n");
+-        printf("  %-20s: ", "Stuck Address");
++        printf("  %-25s: ", "Stuck Address");
+         fflush(stdout);
+         if (!test_stuck_address(aligned, bufsize / sizeof(ul))) {
+              printf("ok\n");
+         } else {
++            printf("failed\n");
+             exit_code |= EXIT_FAIL_ADDRESSLINES;
+         }
++        fflush(stdout);
+         for (i=0;;i++) {
+             if (!tests[i].name) break;
+             /* If using a custom testmask, only run this test if the
+@@ -407,10 +419,12 @@
+             if (testmask && (!((1 << i) & testmask))) {
+                 continue;
+             }
+-            printf("  %-20s: ", tests[i].name);
++            printf("  %-25s: ", tests[i].name);
++            fflush(stdout);
+             if (!tests[i].fp(bufa, bufb, count)) {
+                 printf("ok\n");
+             } else {
++                printf("failed\n");
+                 exit_code |= EXIT_FAIL_OTHERTEST;
+             }
+             fflush(stdout);
+diff -ur a/tests.c b/tests.c
+--- a/tests.c	2024-06-13 10:34:04.742195814 +0200
++++ b/tests.c	2024-06-13 14:24:35.000000000 +0200
+@@ -22,9 +22,6 @@
+ #include "sizes.h"
+ #include "memtester.h"
+ 
+-char progress[] = "-\\|/";
+-#define PROGRESSLEN 4
+-#define PROGRESSOFTEN 2500
+ #define ONE 0x00000001UL
+ 
+ union {
+@@ -58,7 +55,6 @@
+                         "FAILURE: " FMT_TARGET " != " FMT_TARGET " at offset " FMT_TARGET ".\n",
+                         (ul) *p1, (ul) *p2, (ul) (i * sizeof(ul)));
+             }
+-            /* printf("Skipping to next test..."); */
+             r = -1;
+         }
+     }
+@@ -71,20 +67,14 @@
+     size_t i;
+     off_t physaddr;
+ 
+-    printf("           ");
++    printf("Testing...           ");
+     fflush(stdout);
+     for (j = 0; j < 16; j++) {
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+         p1 = (ulv *) bufa;
+-        printf("setting %3u", j);
+-        fflush(stdout);
+         for (i = 0; i < count; i++) {
+             *p1 = ((j + i) % 2) == 0 ? (ul) p1 : ~((ul) p1);
+             *p1++;
+         }
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+-        printf("testing %3u", j);
+-        fflush(stdout);
+         p1 = (ulv *) bufa;
+         for (i = 0; i < count; i++, p1++) {
+             if (*p1 != (((j + i) % 2) == 0 ? (ul) p1 : ~((ul) p1))) {
+@@ -98,14 +88,10 @@
+                             "FAILURE: possible bad address line at offset " FMT_TARGET ".\n",
+                             (ul) (i * sizeof(ul)));
+                 }
+-                printf("Skipping to next test...\n");
+-                fflush(stdout);
+                 return -1;
+             }
+         }
+     }
+-    printf("\b\b\b\b\b\b\b\b\b\b\b           \b\b\b\b\b\b\b\b\b\b\b");
+-    fflush(stdout);
+     return 0;
+ }
+ 
+@@ -115,18 +101,11 @@
+     ul j = 0;
+     size_t i;
+ 
+-    putchar(' ');
++    printf("Testing...           ");
+     fflush(stdout);
+     for (i = 0; i < count; i++) {
+         *p1++ = *p2++ = rand_ul();
+-        if (!(i % PROGRESSOFTEN)) {
+-            putchar('\b');
+-            putchar(progress[++j % PROGRESSLEN]);
+-            fflush(stdout);
+-        }
+     }
+-    printf("\b \b");
+-    fflush(stdout);
+     return compare_regions(bufa, bufb, count);
+ }
+ 
+@@ -136,6 +115,8 @@
+     size_t i;
+     ul q = rand_ul();
+ 
++    printf("Testing...           ");
++    fflush(stdout);
+     for (i = 0; i < count; i++) {
+         *p1++ ^= q;
+         *p2++ ^= q;
+@@ -149,6 +130,8 @@
+     size_t i;
+     ul q = rand_ul();
+ 
++    printf("Testing...           ");
++    fflush(stdout);
+     for (i = 0; i < count; i++) {
+         *p1++ -= q;
+         *p2++ -= q;
+@@ -162,6 +145,8 @@
+     size_t i;
+     ul q = rand_ul();
+ 
++    printf("Testing...           ");
++    fflush(stdout);
+     for (i = 0; i < count; i++) {
+         *p1++ *= q;
+         *p2++ *= q;
+@@ -175,6 +160,8 @@
+     size_t i;
+     ul q = rand_ul();
+ 
++    printf("Testing...           ");
++    fflush(stdout);
+     for (i = 0; i < count; i++) {
+         if (!q) {
+             q++;
+@@ -191,6 +178,8 @@
+     size_t i;
+     ul q = rand_ul();
+ 
++    printf("Testing...           ");
++    fflush(stdout);
+     for (i = 0; i < count; i++) {
+         *p1++ |= q;
+         *p2++ |= q;
+@@ -204,6 +193,8 @@
+     size_t i;
+     ul q = rand_ul();
+ 
++    printf("Testing...           ");
++    fflush(stdout);
+     for (i = 0; i < count; i++) {
+         *p1++ &= q;
+         *p2++ &= q;
+@@ -217,6 +208,8 @@
+     size_t i;
+     ul q = rand_ul();
+ 
++    printf("Testing...           ");
++    fflush(stdout);
+     for (i = 0; i < count; i++) {
+         *p1++ = *p2++ = (i + q);
+     }
+@@ -230,27 +223,19 @@
+     ul q;
+     size_t i;
+ 
+-    printf("           ");
++    printf("Testing...           ");
+     fflush(stdout);
+     for (j = 0; j < 64; j++) {
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+         q = (j % 2) == 0 ? UL_ONEBITS : 0;
+-        printf("setting %3u", j);
+-        fflush(stdout);
+         p1 = (ulv *) bufa;
+         p2 = (ulv *) bufb;
+         for (i = 0; i < count; i++) {
+             *p1++ = *p2++ = (i % 2) == 0 ? q : ~q;
+         }
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+-        printf("testing %3u", j);
+-        fflush(stdout);
+         if (compare_regions(bufa, bufb, count)) {
+             return -1;
+         }
+     }
+-    printf("\b\b\b\b\b\b\b\b\b\b\b           \b\b\b\b\b\b\b\b\b\b\b");
+-    fflush(stdout);
+     return 0;
+ }
+ 
+@@ -261,27 +246,19 @@
+     ul q;
+     size_t i;
+ 
+-    printf("           ");
++    printf("Testing...           ");
+     fflush(stdout);
+     for (j = 0; j < 64; j++) {
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+         q = (j % 2) == 0 ? CHECKERBOARD1 : CHECKERBOARD2;
+-        printf("setting %3u", j);
+-        fflush(stdout);
+         p1 = (ulv *) bufa;
+         p2 = (ulv *) bufb;
+         for (i = 0; i < count; i++) {
+             *p1++ = *p2++ = (i % 2) == 0 ? q : ~q;
+         }
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+-        printf("testing %3u", j);
+-        fflush(stdout);
+         if (compare_regions(bufa, bufb, count)) {
+             return -1;
+         }
+     }
+-    printf("\b\b\b\b\b\b\b\b\b\b\b           \b\b\b\b\b\b\b\b\b\b\b");
+-    fflush(stdout);
+     return 0;
+ }
+ 
+@@ -291,26 +268,18 @@
+     unsigned int j;
+     size_t i;
+ 
+-    printf("           ");
++    printf("Testing...           ");
+     fflush(stdout);
+     for (j = 0; j < 256; j++) {
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+         p1 = (ulv *) bufa;
+         p2 = (ulv *) bufb;
+-        printf("setting %3u", j);
+-        fflush(stdout);
+         for (i = 0; i < count; i++) {
+             *p1++ = *p2++ = (ul) UL_BYTE(j);
+         }
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+-        printf("testing %3u", j);
+-        fflush(stdout);
+         if (compare_regions(bufa, bufb, count)) {
+             return -1;
+         }
+     }
+-    printf("\b\b\b\b\b\b\b\b\b\b\b           \b\b\b\b\b\b\b\b\b\b\b");
+-    fflush(stdout);
+     return 0;
+ }
+ 
+@@ -320,14 +289,11 @@
+     unsigned int j;
+     size_t i;
+ 
+-    printf("           ");
++    printf("Testing...           ");
+     fflush(stdout);
+     for (j = 0; j < UL_LEN * 2; j++) {
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+         p1 = (ulv *) bufa;
+         p2 = (ulv *) bufb;
+-        printf("setting %3u", j);
+-        fflush(stdout);
+         for (i = 0; i < count; i++) {
+             if (j < UL_LEN) { /* Walk it up. */
+                 *p1++ = *p2++ = ONE << j;
+@@ -335,15 +301,10 @@
+                 *p1++ = *p2++ = ONE << (UL_LEN * 2 - j - 1);
+             }
+         }
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+-        printf("testing %3u", j);
+-        fflush(stdout);
+         if (compare_regions(bufa, bufb, count)) {
+             return -1;
+         }
+     }
+-    printf("\b\b\b\b\b\b\b\b\b\b\b           \b\b\b\b\b\b\b\b\b\b\b");
+-    fflush(stdout);
+     return 0;
+ }
+ 
+@@ -353,14 +314,11 @@
+     unsigned int j;
+     size_t i;
+ 
+-    printf("           ");
++    printf("Testing...           ");
+     fflush(stdout);
+     for (j = 0; j < UL_LEN * 2; j++) {
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+         p1 = (ulv *) bufa;
+         p2 = (ulv *) bufb;
+-        printf("setting %3u", j);
+-        fflush(stdout);
+         for (i = 0; i < count; i++) {
+             if (j < UL_LEN) { /* Walk it up. */
+                 *p1++ = *p2++ = UL_ONEBITS ^ (ONE << j);
+@@ -368,15 +326,10 @@
+                 *p1++ = *p2++ = UL_ONEBITS ^ (ONE << (UL_LEN * 2 - j - 1));
+             }
+         }
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+-        printf("testing %3u", j);
+-        fflush(stdout);
+         if (compare_regions(bufa, bufb, count)) {
+             return -1;
+         }
+     }
+-    printf("\b\b\b\b\b\b\b\b\b\b\b           \b\b\b\b\b\b\b\b\b\b\b");
+-    fflush(stdout);
+     return 0;
+ }
+ 
+@@ -386,14 +339,11 @@
+     unsigned int j;
+     size_t i;
+ 
+-    printf("           ");
++    printf("Testing...           ");
+     fflush(stdout);
+     for (j = 0; j < UL_LEN * 2; j++) {
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+         p1 = (ulv *) bufa;
+         p2 = (ulv *) bufb;
+-        printf("setting %3u", j);
+-        fflush(stdout);
+         for (i = 0; i < count; i++) {
+             if (j < UL_LEN) { /* Walk it up. */
+                 *p1++ = *p2++ = (i % 2 == 0)
+@@ -407,15 +357,10 @@
+                                     | (ONE << (UL_LEN * 2 + 1 - j)));
+             }
+         }
+-        printf("\b\b\b\b\b\b\b\b\b\b\b");
+-        printf("testing %3u", j);
+-        fflush(stdout);
+         if (compare_regions(bufa, bufb, count)) {
+             return -1;
+         }
+     }
+-    printf("\b\b\b\b\b\b\b\b\b\b\b           \b\b\b\b\b\b\b\b\b\b\b");
+-    fflush(stdout);
+     return 0;
+ }
+ 
+@@ -426,30 +371,22 @@
+     ul q;
+     size_t i;
+ 
+-    printf("           ");
++    printf("Testing...           ");
+     fflush(stdout);
+     for (k = 0; k < UL_LEN; k++) {
+         q = ONE << k;
+         for (j = 0; j < 8; j++) {
+-            printf("\b\b\b\b\b\b\b\b\b\b\b");
+             q = ~q;
+-            printf("setting %3u", k * 8 + j);
+-            fflush(stdout);
+             p1 = (ulv *) bufa;
+             p2 = (ulv *) bufb;
+             for (i = 0; i < count; i++) {
+                 *p1++ = *p2++ = (i % 2) == 0 ? q : ~q;
+             }
+-            printf("\b\b\b\b\b\b\b\b\b\b\b");
+-            printf("testing %3u", k * 8 + j);
+-            fflush(stdout);
+             if (compare_regions(bufa, bufb, count)) {
+                 return -1;
+             }
+         }
+     }
+-    printf("\b\b\b\b\b\b\b\b\b\b\b           \b\b\b\b\b\b\b\b\b\b\b");
+-    fflush(stdout);
+     return 0;
+ }
+ 
+@@ -461,7 +398,7 @@
+     unsigned int b, j = 0;
+     size_t i;
+ 
+-    putchar(' ');
++    printf("Testing...           ");
+     fflush(stdout);
+     for (attempt = 0; attempt < 2;  attempt++) {
+         if (attempt & 1) {
+@@ -477,18 +414,11 @@
+             for (b=0; b < UL_LEN/8; b++) {
+                 *p1++ = *t++;
+             }
+-            if (!(i % PROGRESSOFTEN)) {
+-                putchar('\b');
+-                putchar(progress[++j % PROGRESSLEN]);
+-                fflush(stdout);
+-            }
+         }
+         if (compare_regions(bufa, bufb, count)) {
+             return -1;
+         }
+     }
+-    printf("\b \b");
+-    fflush(stdout);
+     return 0;
+ }
+ 
+@@ -499,8 +429,8 @@
+     unsigned int b, j = 0;
+     size_t i;
+ 
+-    putchar( ' ' );
+-    fflush( stdout );
++    printf("Testing...           ");
++    fflush(stdout);
+     for (attempt = 0; attempt < 2; attempt++) {
+         if (attempt & 1) {
+             p1 = (u16v *) bufa;
+@@ -515,18 +445,11 @@
+             for (b = 0; b < UL_LEN/16; b++) {
+                 *p1++ = *t++;
+             }
+-            if (!(i % PROGRESSOFTEN)) {
+-                putchar('\b');
+-                putchar(progress[++j % PROGRESSLEN]);
+-                fflush(stdout);
+-            }
+         }
+         if (compare_regions(bufa, bufb, count)) {
+             return -1;
+         }
+     }
+-    printf("\b \b");
+-    fflush(stdout);
+     return 0;
+ }
+ #endif

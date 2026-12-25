@@ -15,5 +15,12 @@
 # The above copyright notice and this permission notice shall be
 # included in all copies or substantial portions of the Software.
 #
-echo "Clearing..."
-rm -f /var/lib/memtester/*
+. "$(dirname "$0")/common"
+
+echo "Killing..."
+pkill -TERM -f "^/bin/bash $RUNNER( |$)"
+pkill -TERM -f "^$BIN "
+sleep 3
+pkill -KILL -f "^$BIN "
+sleep 3
+pkill -KILL -f "^/bin/bash $RUNNER( |$)"

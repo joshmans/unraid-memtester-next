@@ -22,7 +22,7 @@ Link="nav-user"
  */
 ?>
 <style type="text/css">
-#memtest_footer {
+#mtn_footer {
     float: right;
     <?if(version_compare(parse_ini_file('/etc/unraid-version')['version'],'7.1.99', '<')):?>
     margin-right: 24px;
@@ -35,38 +35,35 @@ Link="nav-user"
 </style>
 
 <script type="text/javascript">
-function getMemFooter() {
-    $.get('/plugins/dwmemtester/include/dwmemtester_status.php', {"getfs": "no"}, function(data) {
+function mtnFooter() {
+    $.get('/plugins/memtester-next/include/status.php', {"getfs": "no"}, function(data) {
         if (data && data.success && data.success.response) {
             var splitData = data.success.response.split(";");
             if(splitData[0]) {
                 if(splitData[0] === "RUNNING:YES") {
-                    $('#memtest_footer').show();
+                    $('#mtn_footer').show();
                 } else if (splitData[0] === "RUNNING:NO") {
-                    $('#memtest_footer').hide();
+                    $('#mtn_footer').hide();
                 }
             }
             if(splitData[1]) {
                 if(splitData[1] === "YES") {
-                    $('.memfooterramwarning').show();
-                    $('.memfootertip').tooltipster({
+                    $('.mtnramwarning').show();
+                    $('.mtnfootertip').tooltipster({
                         maxWidth: 300
                     });
                 } else if (splitData[1] === "NO") {
-                    $('.memfooterramwarning').hide();
+                    $('.mtnramwarning').hide();
                 }
             }
         }
     }, 'json');
-    clearTimeout(timers.getMemFooter);
-    timers.getMemFooter = setTimeout(getMemFooter, 10000);
-    $('#memtest_footer').click(function() {
-        location = '/Settings/dwmemtesterOps';
-    });
+    clearTimeout(timers.mtnFooter);
+    timers.mtnFooter = setTimeout(mtnFooter, 10000);
 }
 $(function()
 {
-    var mem_footer = $("<span id='memtest_footer'><i class='fa fa-microchip'></i><strong> Memory Testing in Progress<span class='memfooterramwarning memfootertip' style='display:none' title='It is recommended to stop the running memory test and to clear the logs. In case of too many errors being recorded, you can disable writing the detailed error output (for just the testing summaries) next time.'> / <i class='fa fa-exclamation-triangle'></i> RAM Disk Utilization > 90%</span></strong></span>");
+    var mem_footer = $("<span id='mtn_footer'><i class='fa fa-microchip'></i><strong> Memory Testing in Progress<span class='mtnramwarning mtnfootertip' style='display:none' title='It is recommended to stop the running memory test and to clear the logs. In case of too many errors being recorded, you can disable writing the detailed error output (for just the testing summaries) next time.'> / <i class='fa fa-exclamation-triangle'></i> RAM Disk Utilization > 90%</span></strong></span>");
 
     <?if(version_compare(parse_ini_file('/etc/unraid-version')['version'],'7.1.99', '>')):?>
     mem_footer.appendTo(".footer-right");
@@ -74,6 +71,11 @@ $(function()
     mem_footer.insertAfter("#footer > span#copyright");
     <?endif;?>
 
-    getMemFooter();
+    // bound once: binding inside the poll added another handler every ten seconds
+    mem_footer.on('click', function() {
+        location = '/Settings/MemtesterNext';
+    });
+
+    mtnFooter();
 });
 </script>

@@ -19,30 +19,14 @@
  */
 $dwmem_logger_retarr = [];
 
+require_once __DIR__.'/helpers.php';
+
 try {
-    if(isset($_GET["type"]) && $_GET["type"] === "regular" ) {
-        if(file_exists("/var/lib/memtester/log")) {
-            $mem_log = file_get_contents("/var/lib/memtester/log");
-            if(!empty($mem_log)) {
-                $dwmem_logger_retarr["success"]["response"] = "<pre class='memlog'>".htmlspecialchars($mem_log)."</pre>";
-            } else {
-                $dwmem_logger_retarr["success"]["response"] = "<pre class='memlog'></pre>";
-            }
-        } else {
-            $dwmem_logger_retarr["success"]["response"] = "<pre class='memlog'></pre>";
-        }
-    }
-    elseif(isset($_GET["type"]) && $_GET["type"] === "errors" ) {
-        if(file_exists("/var/lib/memtester/errlog")) {
-            $mem_err_log = file_get_contents("/var/lib/memtester/errlog");
-            if(!empty($mem_err_log)) {
-                $dwmem_logger_retarr["success"]["response"] = "<pre class='memerrlog'>".htmlspecialchars($mem_err_log)."</pre>";
-            } else {
-                $dwmem_logger_retarr["success"]["response"] = "<pre class='memerrlog'></pre>";
-            }
-        } else {
-            $dwmem_logger_retarr["success"]["response"] = "<pre class='memerrlog'></pre>";
-        }
+    $type = $_GET["type"] ?? "";
+    if($type === "regular" || $type === "errors") {
+        [$file, $class] = $type === "regular" ? ["log", "memlog"] : ["errlog", "memerrlog"];
+        $text = htmlspecialchars(mtn_tail(mtn_dir()."/".$file), ENT_QUOTES | ENT_SUBSTITUTE);
+        $dwmem_logger_retarr["success"]["response"] = "<pre class='".$class."'>".$text."</pre>";
     }
     else {
         $dwmem_logger_retarr["error"]["response"] = "Missing GET variables!";

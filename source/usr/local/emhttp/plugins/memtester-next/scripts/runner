@@ -1,0 +1,115 @@
+#!/bin/bash
+#
+# Copyright Derek Macias (parts of code from NUT package)
+# Copyright macester (parts of code from NUT package)
+# Copyright gfjardim (parts of code from NUT package)
+# Copyright SimonF (parts of code from NUT package)
+# Copyright Lime Technology (any and all other parts of Unraid)
+#
+# Copyright desertwitch (as author and maintainer of this file)
+#
+# This program is free software; you can redistribute it and/or
+# modify it under the terms of the GNU General Public License 2
+# as published by the Free Software Foundation.
+#
+# The above copyright notice and this permission notice shall be
+# included in all copies or substantial portions of the Software.
+#
+. "$(dirname "$0")/common"
+
+# one test at a time: a second run would overwrite the first one's logs
+exec 9>"$LOCK"
+flock -n 9 || { echo "a memory test is already running" | logger -t "memtester-runner"; exit 1; }
+HOST="$(echo "$HOSTNAME" | awk '{print toupper($0)}')"
+EVENT="Live Memory Tester Next"
+SUBJECT="[${HOST}] Memory Testing:"
+
+params=("$@")
+
+rm -f "$DIR/log" "$DIR/errlog" "$DIR/laststart" "$DIR/lastfinish"
+
+# shellcheck disable=SC2317
+signal_exit_memtest() {
+    echo "memory testing was interrupted (code: SIGTERM)" | logger -t "memtester-runner"
+    echo "" | tee -a $DIR/log $DIR/errlog
+    echo "=============================================================================================" | tee -a $DIR/log $DIR/errlog
+    ENDDATE="$(date +"%d.%m.%Y %H:%M:%S %Z")"
+    echo "${ENDDATE}" > $DIR/lastfinish
+    printf "[%s] The operation was interrupted and has not finished.\n[%s] Code: SIGTERM - Program Interrupt." "${ENDDATE}" "${ENDDATE}" | tee -a $DIR/log $DIR/errlog
+    [ "${params[1]}" == "1" ] && $NOTIFY_BIN -e "${EVENT}" -s "Alert ${SUBJECT} Interrupted" -d "The operation was interrupted. (Code: SIGTERM)" -i "alert"
+    exit 1
+}
+
+if [ -z "${MTN_DIR:-}" ]; then
+if ! mountpoint -q $DIR; then
+    rm -rf $DIR
+    mkdir -p $DIR
+    if ! mount -t tmpfs -o size=30% tmpfs $DIR; then
+        echo "!!! Live Memory Tester could not create a ramdisk for its operational output." | tee -a $DIR/log $DIR/errlog
+        echo "!!! This is to ensure that excessively large logfiles cannot choke the rest of the system." | tee -a $DIR/log $DIR/errlog
+        echo "!!! You can resolve this by reinstalling the plugin, if not please visit the support topic." | tee -a $DIR/log $DIR/errlog
+        echo "" | tee -a $DIR/log $DIR/errlog
+    fi
+fi
+
+chown root:root "$DIR"
+chmod 755 "$DIR"
+fi
+mkdir -p "$DIR"
+
+STARTDATE="$(date +"%d.%m.%Y %H:%M:%S %Z")"
+echo "$STARTDATE" > $DIR/laststart
+
+trap signal_exit_memtest SIGTERM SIGINT
+
+echo "memory testing started with parameters: ${params[*]:2}" | logger -t "memtester-runner"
+
+echo "[${STARTDATE}] memtester ${params[*]:2}" | tee -a $DIR/log $DIR/errlog
+echo "=============================================================================================" | tee -a $DIR/log $DIR/errlog
+echo "" | tee -a $DIR/log $DIR/errlog
+
+if [ "${params[0]}" == "1" ]; then
+    echo "The detailed error output is enabled, watch this panel for any occurring errors." | tee -a $DIR/errlog
+    echo "" | tee -a $DIR/errlog
+    "$BIN" "${params[@]:2}" 9>&- 1>>$DIR/log 2>>$DIR/errlog
+    CMDRET=${PIPESTATUS[0]}
+else
+    echo "The detailed error output is disabled, refer to the left panel for the test summaries." | tee -a $DIR/errlog
+    echo "" | tee -a $DIR/errlog
+    "$BIN" "${params[@]:2}" 9>&- 1>>$DIR/log 2>/dev/null
+    CMDRET=${PIPESTATUS[0]}
+fi
+
+echo "" | tee -a $DIR/log $DIR/errlog
+echo "=============================================================================================" | tee -a $DIR/log $DIR/errlog
+
+ENDDATE="$(date +"%d.%m.%Y %H:%M:%S %Z")"
+echo "$ENDDATE" > $DIR/lastfinish
+
+if [ "$CMDRET" -eq 0 ]; then
+    echo "memory testing has finished without errors (code: ${CMDRET})" | logger -t "memtester-runner"
+    printf "[%s] The operation has finished without errors.\n[%s] Code: %s - OK." "${ENDDATE}" "${ENDDATE}" "${CMDRET}" | tee -a $DIR/log $DIR/errlog
+    [ "${params[1]}" == "1" ] && $NOTIFY_BIN -e "${EVENT}" -s "Notice ${SUBJECT} Success" -d "The operation has finished without errors. (Code: ${CMDRET})" -i "normal"
+elif [ "$CMDRET" -eq 1 ]; then
+    echo "memory testing has finished with errors (code: ${CMDRET})" | logger -t "memtester-runner"
+    printf "[%s] The operation has finished with errors.\n[%s] Code: %s - Program Invocation or Memory Allocation Error." "${ENDDATE}" "${ENDDATE}" "${CMDRET}" | tee -a $DIR/log $DIR/errlog
+    [ "${params[1]}" == "1" ] && $NOTIFY_BIN -e "${EVENT}" -s "Alert ${SUBJECT} Failure" -d "Program Invocation or Memory Allocation Error (Code: ${CMDRET})" -i "alert"
+elif [ "$CMDRET" -eq 2 ]; then
+    echo "memory testing has finished with errors (code: ${CMDRET})" | logger -t "memtester-runner"
+    printf "[%s] The operation has finished with errors.\n[%s] Code: %s - Error during Stuck Address Test." "${ENDDATE}" "${ENDDATE}" "${CMDRET}" | tee -a $DIR/log $DIR/errlog
+    [ "${params[1]}" == "1" ] && $NOTIFY_BIN -e "${EVENT}" -s "Alert ${SUBJECT} Failure" -d "Error during Stuck Address Test (Code: ${CMDRET})" -i "alert"
+elif [ "$CMDRET" -eq 4 ]; then
+    echo "memory testing has finished with errors (code: ${CMDRET})" | logger -t "memtester-runner"
+    printf "[%s] The operation has finished with errors.\n[%s] Code: %s - Error during Test(s)." "${ENDDATE}" "${ENDDATE}" "${CMDRET}" | tee -a $DIR/log $DIR/errlog
+    [ "${params[1]}" == "1" ] && $NOTIFY_BIN -e "${EVENT}" -s "Alert ${SUBJECT} Failure" -d "Error during Test(s) (Code: ${CMDRET})" -i "alert"
+elif [ "$CMDRET" -eq 6 ]; then
+    echo "memory testing has finished with errors (code: ${CMDRET})" | logger -t "memtester-runner"
+    printf "[%s] The operation has finished with errors.\n[%s] Code: %s - Error during Stuck Address Test + Other Test(s)." "${ENDDATE}" "${ENDDATE}" "${CMDRET}" | tee -a $DIR/log $DIR/errlog
+    [ "${params[1]}" == "1" ] && $NOTIFY_BIN -e "${EVENT}" -s "Alert ${SUBJECT} Failure" -d "Error during Stuck Address Test + Other Test(s) (Code: ${CMDRET})" -i "alert"
+else
+    echo "memory testing has finished with errors (code: ${CMDRET})" | logger -t "memtester-runner"
+    printf "[%s] The operation has finished with errors.\n[%s] Code: %s - Check Operation Output and/or SYSLOG." "${ENDDATE}" "${ENDDATE}" "${CMDRET}" | tee -a $DIR/log $DIR/errlog
+    [ "${params[1]}" == "1" ] && $NOTIFY_BIN -e "${EVENT}" -s "Alert ${SUBJECT} Failure" -d "Check Operation Output and/or SYSLOG (Code: ${CMDRET})" -i "alert"
+fi
+
+exit 0

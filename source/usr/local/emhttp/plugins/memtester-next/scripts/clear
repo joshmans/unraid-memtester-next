@@ -15,10 +15,8 @@
 # The above copyright notice and this permission notice shall be
 # included in all copies or substantial portions of the Software.
 #
-echo "Killing..."
-killall memtester-runner
-killall memtester
-sleep 3
-killall -9 memtester
-sleep 3
-killall -9 memtester-runner
+. "$(dirname "$0")/common"
+
+if is_running; then echo "A test is running; stop it first."; exit 1; fi
+echo "Clearing..."
+rm -f "$DIR/log" "$DIR/errlog" "$DIR/laststart" "$DIR/lastfinish"
